@@ -36,7 +36,7 @@ const TIPOS: { valor: TipoVenta; texto: string; ayuda: string }[] = [
 
 const entero = (v: string) => Number(v.replace(/\D/g, "")) || 0;
 
-export function PuntoDeVenta() {
+export function PuntoDeVenta({ cambiarFecha = false, hoy }: { cambiarFecha?: boolean; hoy: string }) {
   const router = useRouter();
   const entrada = useRef<HTMLInputElement>(null);
   const temporizador = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -53,6 +53,7 @@ export function PuntoDeVenta() {
   const [vence, setVence] = useState("");
   const [cliente, setCliente] = useState<SeleccionCliente>({ tipo: "generico" });
   const [notas, setNotas] = useState("");
+  const [fechaVenta, setFechaVenta] = useState(hoy);
 
   const [eligiendoSerial, setEligiendoSerial] = useState<{
     indice: number;
@@ -143,6 +144,7 @@ export function PuntoDeVenta() {
       forma_pago: forma,
       abono_inicial: aCredito ? abonoNum : 0,
       fecha_vencimiento: aCredito && vence ? vence : null,
+      fecha: cambiarFecha && fechaVenta !== hoy ? fechaVenta : null,
       notas,
       cliente_id: cliente.tipo === "existente" ? cliente.cliente.id : null,
       cliente:
@@ -158,7 +160,10 @@ export function PuntoDeVenta() {
     };
     iniciarCobro(async () => {
       const r = await registrarVenta(datos);
-      if (r.ok) setVentaLista({ id: r.ventaId, total, saldo });
+      if (r.ok) {
+        setVentaLista({ id: r.ventaId, total, saldo });
+        if (r.aviso) alert(r.aviso);
+      }
       else setError(r.error);
     });
   }
@@ -171,6 +176,7 @@ export function PuntoDeVenta() {
     setTipo("contado");
     setAbono("");
     setVence("");
+    setFechaVenta(hoy);
     setVentaLista(null);
     enfocar();
   }
@@ -387,6 +393,26 @@ export function PuntoDeVenta() {
               ))}
             </div>
           </div>
+        )}
+
+        {cambiarFecha && (
+          <label
+            className={`flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm ring-1 ${
+              fechaVenta !== hoy ? "bg-amber-50 ring-amber-300" : "bg-white ring-slate-200"
+            }`}
+          >
+            <span className="font-medium text-slate-700">
+              Fecha de la venta
+              {fechaVenta !== hoy && <span className="block text-xs font-normal text-amber-700">No es hoy (solo superadmin)</span>}
+            </span>
+            <input
+              type="date"
+              value={fechaVenta}
+              max={hoy}
+              onChange={(e) => setFechaVenta(e.target.value || hoy)}
+              className="rounded-md border border-slate-300 px-2 py-1"
+            />
+          </label>
         )}
 
         <input

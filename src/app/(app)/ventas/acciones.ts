@@ -89,6 +89,8 @@ export type DatosVenta = {
   /** Solo crédito y separado: lo que paga hoy (puede ser 0) */
   abono_inicial: number;
   fecha_vencimiento: string | null;
+  /** Solo superadmin: fecha de la venta (AAAA-MM-DD) si no es hoy */
+  fecha?: string | null;
   notas: string;
   /** Cliente existente, o datos de uno nuevo; sin ninguno va a CONSUMIDOR FINAL */
   cliente_id: string | null;
@@ -97,9 +99,18 @@ export type DatosVenta = {
 
 export async function registrarVenta(
   datos: DatosVenta,
-): Promise<{ ok: true; ventaId: string } | { ok: false; error: string }> {
-  const { activa } = await exigirRol("admin", "vendedor");
+): Promise<{ ok: true; ventaId: string; aviso?: string } | { ok: false; error: string }> {
+  const { activa, perfil } = await exigirRol("admin", "vendedor");
   const supabase = await crearClienteServidor();
+
+  // Fecha distinta a hoy: solo superadmin y nunca futura
+  const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
+  const otraFecha = datos.fecha && datos.fecha !== hoy ? datos.fecha : null;
+  if (otraFecha) {
+    if (!perfil.acceso_total) return { ok: false, error: "Solo el superadmin puede registrar ventas con otra fecha." };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(otraFecha) || otraFecha > hoy)
+      return { ok: false, error: "La fecha de la venta no puede ser futura." };
+  }
 
   const { data, error } = await supabase.rpc("registrar_venta", {
     p_empresa: activa.id,
@@ -116,6 +127,22 @@ export async function registrarVenta(
   });
   if (error) return { ok: false, error: error.message };
 
+  let aviso: string | undefined;
+  if (otraFecha) {
+    // Misma hora de ahora (hora de Colombia), en el día elegido
+    const hora = new Date().toLocaleTimeString("en-GB", { timeZone: "America/Bogota", hour12: false });
+    const { error: errorFecha } = await supabase.rpc("cambiar_fecha_venta", {
+      p_venta: data as string,
+      p_fecha: `${otraFecha}T${hora}-05:00`,
+    });
+    if (errorFecha) {
+      const detalle =
+        errorFecha.code === "PGRST202" ? "falta ejecutar la migración 0022_fecha_venta.sql" : errorFecha.message;
+      // La venta ya quedó registrada: se avisa sin marcarla como fallida (evita registrarla dos veces)
+      aviso = `La venta se registró con la fecha de hoy, pero no se pudo cambiar la fecha: ${detalle}`;
+    }
+  }
+
   // Ubicación del cliente nuevo (la función SQL guarda documento, nombre y teléfono)
   if (datos.cliente && (datos.cliente.departamento || datos.cliente.ciudad)) {
     await supabase
@@ -128,7 +155,7 @@ export async function registrarVenta(
   revalidatePath("/productos");
   revalidatePath("/ventas/historial");
   revalidatePath("/cartera");
-  return { ok: true, ventaId: data as string };
+  return { ok: true, ventaId: data as string, aviso };
 }
 
 export async function anularVenta(ventaId: string, motivo: string): Promise<{ error?: string }> {

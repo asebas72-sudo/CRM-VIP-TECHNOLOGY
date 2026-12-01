@@ -3,7 +3,8 @@ import { exigirRol } from "@/lib/empresa";
 import { PuntoDeVenta } from "./pos";
 
 export default async function PaginaVender() {
-  const { activa } = await exigirRol("admin", "vendedor");
+  const { activa, perfil } = await exigirRol("admin", "vendedor");
+  const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
 
   return (
     <div className="space-y-4">
@@ -18,7 +19,7 @@ export default async function PaginaVender() {
           Historial de ventas →
         </Link>
       </div>
-      <PuntoDeVenta />
+      <PuntoDeVenta cambiarFecha={perfil.acceso_total} hoy={hoy} />
     </div>
   );
 }
