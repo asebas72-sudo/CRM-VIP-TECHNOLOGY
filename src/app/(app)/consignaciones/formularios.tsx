@@ -208,12 +208,26 @@ export function FormularioEnvio({
 
       {lineas.length > 0 && (
         <div className="overflow-x-auto rounded-lg ring-1 ring-slate-200">
-          <table className="w-full min-w-[640px] text-left text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+            <span>
+              Precio de compra = costo de {nombreOrigen}. Margen para {nombreDestino} = precio de venta − precio acordado.
+            </span>
+            <button
+              type="button"
+              onClick={() => setLineas((ls) => ls.map((l) => ({ ...l, precio: Math.round(l.producto.costo_promedio) })))}
+              className="rounded-md bg-white px-2 py-1 font-semibold text-blue-700 ring-1 ring-slate-300 hover:bg-blue-50"
+            >
+              Todos al precio de compra
+            </button>
+          </div>
+          <table className="w-full min-w-[860px] text-left text-sm">
             <thead className="bg-slate-50 text-slate-600">
               <tr>
                 <th className="px-3 py-2 font-medium">Producto</th>
                 <th className="w-24 px-3 py-2 font-medium">Cant.</th>
+                <th className="px-3 py-2 text-right font-medium">Precio compra</th>
                 <th className="w-40 px-3 py-2 font-medium">Precio acordado</th>
+                <th className="px-3 py-2 text-right font-medium">Margen {nombreDestino}</th>
                 <th className="px-3 py-2 text-right font-medium">Total</th>
                 <th className="px-3 py-2" />
               </tr>
@@ -224,8 +238,7 @@ export function FormularioEnvio({
                   <td className="px-3 py-2">
                     <p className="font-medium text-slate-900">{l.producto.nombre}</p>
                     <p className="text-xs text-slate-500">
-                      {l.producto.codigo} · stock {l.producto.stock} · costo {pesos(l.producto.costo_promedio)} · venta{" "}
-                      {pesos(l.producto.precio_venta)}
+                      {l.producto.codigo} · stock {l.producto.stock} · precio de venta {pesos(l.producto.precio_venta)}
                     </p>
                     {l.producto.maneja_serial && (
                       <div className="mt-1 flex flex-wrap items-center gap-1">
@@ -264,6 +277,18 @@ export function FormularioEnvio({
                       className={`${campo} text-right tabular-nums disabled:bg-slate-100 ${l.cantidad > l.producto.stock ? "border-red-400" : ""}`}
                     />
                   </td>
+                  <td className="px-3 py-2 text-right tabular-nums text-slate-600">
+                    {pesos(l.producto.costo_promedio)}
+                    {Math.round(l.producto.costo_promedio) !== l.precio && (
+                      <button
+                        type="button"
+                        onClick={() => cambiar(l.producto.id, { precio: Math.round(l.producto.costo_promedio) })}
+                        className="block w-full text-right text-xs text-blue-700 hover:underline"
+                      >
+                        usar este
+                      </button>
+                    )}
+                  </td>
                   <td className="px-3 py-2">
                     <input
                       inputMode="numeric"
@@ -271,6 +296,19 @@ export function FormularioEnvio({
                       onChange={(e) => cambiar(l.producto.id, { precio: soloEntero(e.target.value) })}
                       className={`${campo} text-right tabular-nums`}
                     />
+                    {l.precio > Math.round(l.producto.costo_promedio) && (
+                      <span className="mt-0.5 block text-right text-xs text-green-700">
+                        {nombreOrigen} gana {pesos(l.precio - l.producto.costo_promedio)}
+                      </span>
+                    )}
+                  </td>
+                  <td
+                    className={`px-3 py-2 text-right tabular-nums ${
+                      l.producto.precio_venta - l.precio > 0 ? "text-green-700" : "text-red-600"
+                    }`}
+                  >
+                    {pesos(l.producto.precio_venta - l.precio)}
+                    <span className="block text-xs text-slate-500">por unidad</span>
                   </td>
                   <td className="px-3 py-2 text-right tabular-nums">{pesos(l.cantidad * l.precio)}</td>
                   <td className="px-3 py-2 text-right">
@@ -287,7 +325,7 @@ export function FormularioEnvio({
             </tbody>
             <tfoot>
               <tr className="border-t border-slate-200">
-                <td colSpan={3} className="px-3 py-2 text-right font-semibold">
+                <td colSpan={5} className="px-3 py-2 text-right font-semibold">
                   Total a precio acordado
                 </td>
                 <td className="px-3 py-2 text-right font-semibold tabular-nums">{pesos(total)}</td>

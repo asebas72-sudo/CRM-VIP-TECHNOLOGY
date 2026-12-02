@@ -91,6 +91,12 @@ export default async function PaginaConsignaciones({ searchParams }: PageProps<"
     costo_promedio: Number(x.costo_promedio),
     precio_venta: Number(x.precio_venta),
   })) as ProductoOrigen[];
+  // Precio de compra (costo del origen al enviar) de cada línea
+  const { data: costos } = lineas.length
+    ? await supabase.from("consignacion_items").select("id, costo_origen").in("id", lineas.map((l) => l.item_id))
+    : { data: [] };
+  const costoDe = new Map((costos ?? []).map((c) => [c.id as string, Number(c.costo_origen)]));
+
   const seriales: Record<string, { id: string; serial: string }[]> = {};
   for (const s of serialesRes.data ?? []) (seriales[s.producto_id] ??= []).push({ id: s.id, serial: s.serial });
 
@@ -170,7 +176,7 @@ export default async function PaginaConsignaciones({ searchParams }: PageProps<"
             consignación.
           </p>
         </div>
-        <table className="mt-3 w-full min-w-[900px] text-sm">
+        <table className="mt-3 w-full min-w-[1000px] text-sm">
           <thead className="border-y border-slate-200 bg-slate-50 text-slate-600">
             <tr>
               <th className="px-4 py-2 text-left font-medium">Enviado</th>
@@ -179,6 +185,7 @@ export default async function PaginaConsignaciones({ searchParams }: PageProps<"
               <th className="px-4 py-2 text-right font-medium">Vendidas</th>
               <th className="px-4 py-2 text-right font-medium">Devueltas</th>
               <th className="px-4 py-2 text-right font-medium">En vitrina</th>
+              <th className="px-4 py-2 text-right font-medium">Precio compra</th>
               <th className="px-4 py-2 text-right font-medium">Precio acordado</th>
               <th className="px-4 py-2 text-right font-medium">Por vendido</th>
               <th className="px-4 py-2" />
@@ -198,6 +205,9 @@ export default async function PaginaConsignaciones({ searchParams }: PageProps<"
                 <td className="px-4 py-2 text-right tabular-nums text-green-700">{cantidad(l.vendidas)}</td>
                 <td className="px-4 py-2 text-right tabular-nums text-slate-500">{cantidad(l.devueltas)}</td>
                 <td className="px-4 py-2 text-right font-semibold tabular-nums">{cantidad(l.en_vitrina)}</td>
+                <td className="px-4 py-2 text-right tabular-nums text-slate-500">
+                  {costoDe.has(l.item_id) ? pesos(costoDe.get(l.item_id)) : "—"}
+                </td>
                 <td className="px-4 py-2 text-right tabular-nums">{pesos(l.precio_acordado)}</td>
                 <td className="px-4 py-2 text-right tabular-nums">{pesos(Number(l.vendidas) * Number(l.precio_acordado))}</td>
                 <td className="px-4 py-2 text-right">
@@ -211,7 +221,7 @@ export default async function PaginaConsignaciones({ searchParams }: PageProps<"
             ))}
             {ordenadas.length === 0 && (
               <tr>
-                <td colSpan={9} className="px-4 py-8 text-center text-slate-500">
+                <td colSpan={10} className="px-4 py-8 text-center text-slate-500">
                   Aún no hay productos en consignación de {origen.nombre} a {destino.nombre}.
                 </td>
               </tr>
