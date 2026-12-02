@@ -44,7 +44,7 @@ export default async function PaginaConsignaciones({ searchParams }: PageProps<"
   const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
 
   const supabase = await crearClienteServidor();
-  const [estadoRes, pagosRes, productosRes] = await Promise.all([
+  const [estadoRes, pagosRes, productosRes, serialesRes] = await Promise.all([
     supabase.rpc("consignacion_estado", { p_origen: origen.id, p_destino: destino.id }),
     supabase
       .from("consignacion_pagos")
@@ -55,14 +55,20 @@ export default async function PaginaConsignaciones({ searchParams }: PageProps<"
       .order("creado_en", { ascending: false }),
     supabase
       .from("productos")
-      .select("id, codigo, nombre, stock, costo_promedio, precio_venta")
+      .select("id, codigo, nombre, stock, costo_promedio, precio_venta, maneja_serial")
       .eq("empresa_id", origen.id)
       .eq("activo", true)
       .eq("es_servicio", false)
-      .eq("maneja_serial", false)
       .gt("stock", 0)
       .order("nombre")
       .limit(3000),
+    supabase
+      .from("seriales")
+      .select("id, serial, producto_id")
+      .eq("empresa_id", origen.id)
+      .eq("estado", "disponible")
+      .order("serial")
+      .limit(5000),
   ]);
 
   if (estadoRes.error || pagosRes.error) {
@@ -85,6 +91,8 @@ export default async function PaginaConsignaciones({ searchParams }: PageProps<"
     costo_promedio: Number(x.costo_promedio),
     precio_venta: Number(x.precio_venta),
   })) as ProductoOrigen[];
+  const seriales: Record<string, { id: string; serial: string }[]> = {};
+  for (const s of serialesRes.data ?? []) (seriales[s.producto_id] ??= []).push({ id: s.id, serial: s.serial });
 
   const suma = (f: (l: Estado) => number) => lineas.reduce((s, l) => s + f(l), 0);
   const valorEnviado = suma((l) => Number(l.enviadas) * Number(l.precio_acordado));
@@ -151,6 +159,7 @@ export default async function PaginaConsignaciones({ searchParams }: PageProps<"
         nombreOrigen={origen.nombre}
         nombreDestino={destino.nombre}
         productos={productos}
+        seriales={seriales}
       />
 
       <section className="overflow-x-auto rounded-2xl bg-white ring-1 ring-slate-200">
