@@ -12,6 +12,8 @@ const TIPOS: Record<string, { texto: string; signo: 1 | -1 }> = {
   ajuste_entrada: { texto: "Ajuste +", signo: 1 },
   ajuste_salida: { texto: "Ajuste −", signo: -1 },
   anulacion_venta: { texto: "Venta anulada", signo: 1 },
+  consignacion_entrada: { texto: "Consignación +", signo: 1 },
+  consignacion_salida: { texto: "Consignación −", signo: -1 },
 };
 
 type Movimiento = {
