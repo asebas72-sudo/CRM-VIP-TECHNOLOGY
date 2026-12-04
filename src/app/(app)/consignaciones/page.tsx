@@ -24,6 +24,17 @@ type Pago = { id: string; fecha: string; valor: number; forma_pago: string; nota
 
 const FORMA: Record<string, string> = { efectivo: "Efectivo", tarjeta: "Tarjeta", transferencia: "Transferencia" };
 
+type ItemCompra = { cantidad: number; costo_unitario: number; iva_porcentaje: number };
+
+/** Promedio por unidad de lo comprado, sin IVA y con IVA (null si nunca se compró) */
+function promedioCompra(items: ItemCompra[]): { sinIva: number; conIva: number } | null {
+  const unidades = items.reduce((s, i) => s + Number(i.cantidad), 0);
+  if (!(unidades > 0)) return null;
+  const sinIva = items.reduce((s, i) => s + Number(i.cantidad) * Number(i.costo_unitario), 0);
+  const conIva = items.reduce((s, i) => s + Number(i.cantidad) * Number(i.costo_unitario) * (1 + Number(i.iva_porcentaje) / 100), 0);
+  return { sinIva: sinIva / unidades, conIva: conIva / unidades };
+}
+
 export default async function PaginaConsignaciones({ searchParams }: PageProps<"/consignaciones">) {
   const { perfil, todas } = await sesionActual();
   if (!perfil.acceso_total) redirect("/");
@@ -55,7 +66,7 @@ export default async function PaginaConsignaciones({ searchParams }: PageProps<"
       .order("creado_en", { ascending: false }),
     supabase
       .from("productos")
-      .select("id, codigo, nombre, stock, costo_promedio, precio_venta")
+      .select("id, codigo, nombre, stock, costo_promedio, precio_venta, compra_items (cantidad, costo_unitario, iva_porcentaje)")
       .eq("empresa_id", origen.id)
       .eq("activo", true)
       .eq("es_servicio", false)
@@ -78,17 +89,27 @@ export default async function PaginaConsignaciones({ searchParams }: PageProps<"
 
   const lineas = (estadoRes.data ?? []) as Estado[];
   const pagos = (pagosRes.data ?? []) as Pago[];
-  const productos = (productosRes.data ?? []).map((x) => ({
-    ...x,
-    stock: Number(x.stock),
-    costo_promedio: Number(x.costo_promedio),
-    precio_venta: Number(x.precio_venta),
-  })) as ProductoOrigen[];
-  // Precio de compra (costo del origen al enviar) de cada línea
+  const productos = (productosRes.data ?? []).map(
+    (x): ProductoOrigen => ({
+      id: x.id,
+      codigo: x.codigo,
+      nombre: x.nombre,
+      stock: Number(x.stock),
+      precio_compra: promedioCompra(x.compra_items)?.conIva ?? Number(x.costo_promedio),
+      precio_venta: Number(x.precio_venta),
+    }),
+  );
+  // Precio de compra de cada línea: costo del origen al enviar más el IVA que pagó
   const { data: costos } = lineas.length
-    ? await supabase.from("consignacion_items").select("id, costo_origen").in("id", lineas.map((l) => l.item_id))
+    ? await supabase.from("consignacion_items").select("id, costo_origen, productos!producto_origen_id (compra_items (cantidad, costo_unitario, iva_porcentaje))").in("id", lineas.map((l) => l.item_id))
     : { data: [] };
-  const costoDe = new Map((costos ?? []).map((c) => [c.id as string, Number(c.costo_origen)]));
+  const costoDe = new Map(
+    ((costos ?? []) as unknown as { id: string; costo_origen: number; productos: { compra_items: ItemCompra[] } | null }[]).map((c) => {
+      const compra = promedioCompra(c.productos?.compra_items ?? []);
+      const iva = compra && compra.sinIva > 0 ? compra.conIva / compra.sinIva : 1;
+      return [c.id, Number(c.costo_origen) * iva];
+    }),
+  );
 
   const suma = (f: (l: Estado) => number) => lineas.reduce((s, l) => s + f(l), 0);
   const valorEnviado = suma((l) => Number(l.enviadas) * Number(l.precio_acordado));
@@ -162,7 +183,7 @@ export default async function PaginaConsignaciones({ searchParams }: PageProps<"
           <h2 className="font-semibold text-slate-900">Productos en consignación</h2>
           <p className="text-xs text-slate-500">
             Vendidas se calcula con las ventas del producto en {destino.nombre} desde el envío: primero se descuentan de la
-            consignación.
+            consignación. Total para {origen.nombre} = vendidas × precio acordado, sin descontar los pagos.
           </p>
         </div>
         <table className="mt-3 w-full min-w-[1000px] text-sm">
@@ -174,9 +195,9 @@ export default async function PaginaConsignaciones({ searchParams }: PageProps<"
               <th className="px-4 py-2 text-right font-medium">Vendidas</th>
               <th className="px-4 py-2 text-right font-medium">Devueltas</th>
               <th className="px-4 py-2 text-right font-medium">En vitrina</th>
-              <th className="px-4 py-2 text-right font-medium">Precio compra</th>
+              <th className="px-4 py-2 text-right font-medium">Precio compra (con IVA)</th>
               <th className="px-4 py-2 text-right font-medium">Precio acordado</th>
-              <th className="px-4 py-2 text-right font-medium">Por vendido</th>
+              <th className="px-4 py-2 text-right font-medium">Total para {origen.nombre}</th>
               <th className="px-4 py-2" />
             </tr>
           </thead>

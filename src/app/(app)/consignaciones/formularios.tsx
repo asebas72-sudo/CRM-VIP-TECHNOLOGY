@@ -22,7 +22,8 @@ export type ProductoOrigen = {
   codigo: string;
   nombre: string;
   stock: number;
-  costo_promedio: number;
+  /** Lo que pagó el origen por unidad, con IVA */
+  precio_compra: number;
   precio_venta: number;
 };
 
@@ -76,7 +77,7 @@ export function FormularioEnvio({
   }, [texto, productos, lineas]);
 
   function agregar(p: ProductoOrigen) {
-    setLineas((ls) => [...ls, { producto: p, cantidad: 1, precio: Math.round(p.costo_promedio) }]);
+    setLineas((ls) => [...ls, { producto: p, cantidad: 1, precio: Math.round(p.precio_compra) }]);
     setTexto("");
     setListo(false);
   }
@@ -164,11 +165,11 @@ export function FormularioEnvio({
         <div className="overflow-x-auto rounded-lg ring-1 ring-slate-200">
           <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 px-3 py-2 text-xs text-slate-600">
             <span>
-              Precio de compra = costo de {nombreOrigen}. Margen para {nombreDestino} = precio de venta − precio acordado.
+              Precio de compra = lo que pagó {nombreOrigen}, con IVA. Margen para {nombreDestino} = precio de venta − precio acordado.
             </span>
             <button
               type="button"
-              onClick={() => setLineas((ls) => ls.map((l) => ({ ...l, precio: Math.round(l.producto.costo_promedio) })))}
+              onClick={() => setLineas((ls) => ls.map((l) => ({ ...l, precio: Math.round(l.producto.precio_compra) })))}
               className="rounded-md bg-white px-2 py-1 font-semibold text-blue-700 ring-1 ring-slate-300 hover:bg-blue-50"
             >
               Todos al precio de compra
@@ -179,7 +180,7 @@ export function FormularioEnvio({
               <tr>
                 <th className="px-3 py-2 font-medium">Producto</th>
                 <th className="w-24 px-3 py-2 font-medium">Cant.</th>
-                <th className="px-3 py-2 text-right font-medium">Precio compra</th>
+                <th className="px-3 py-2 text-right font-medium">Precio compra (con IVA)</th>
                 <th className="w-40 px-3 py-2 font-medium">Precio acordado</th>
                 <th className="px-3 py-2 text-right font-medium">Margen {nombreDestino}</th>
                 <th className="px-3 py-2 text-right font-medium">Total</th>
@@ -204,11 +205,11 @@ export function FormularioEnvio({
                     />
                   </td>
                   <td className="px-3 py-2 text-right tabular-nums text-slate-600">
-                    {pesos(l.producto.costo_promedio)}
-                    {Math.round(l.producto.costo_promedio) !== l.precio && (
+                    {pesos(l.producto.precio_compra)}
+                    {Math.round(l.producto.precio_compra) !== l.precio && (
                       <button
                         type="button"
-                        onClick={() => cambiar(l.producto.id, { precio: Math.round(l.producto.costo_promedio) })}
+                        onClick={() => cambiar(l.producto.id, { precio: Math.round(l.producto.precio_compra) })}
                         className="block w-full text-right text-xs text-blue-700 hover:underline"
                       >
                         usar este
@@ -222,9 +223,9 @@ export function FormularioEnvio({
                       onChange={(e) => cambiar(l.producto.id, { precio: soloEntero(e.target.value) })}
                       className={`${campo} text-right tabular-nums`}
                     />
-                    {l.precio > Math.round(l.producto.costo_promedio) && (
+                    {l.precio > Math.round(l.producto.precio_compra) && (
                       <span className="mt-0.5 block text-right text-xs text-green-700">
-                        {nombreOrigen} gana {pesos(l.precio - l.producto.costo_promedio)}
+                        {nombreOrigen} gana {pesos(l.precio - l.producto.precio_compra)}
                       </span>
                     )}
                   </td>
@@ -356,7 +357,7 @@ export function BotonPrecio({
         <div className="space-y-2 text-left">
           <p>
             <strong className="text-slate-900">{nombre}</strong>
-            {costo !== undefined && <span className="block">Precio de compra: {pesos(costo)}</span>}
+            {costo !== undefined && <span className="block">Precio de compra con IVA: {pesos(costo)}</span>}
           </p>
           <input
             autoFocus
