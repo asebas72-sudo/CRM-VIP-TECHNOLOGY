@@ -23,11 +23,9 @@ export type ProductoOrigen = {
   stock: number;
   costo_promedio: number;
   precio_venta: number;
-  maneja_serial: boolean;
 };
 
-type Serial = { id: string; serial: string };
-type Linea = { producto: ProductoOrigen; cantidad: number; precio: number; seriales: string[] };
+type Linea = { producto: ProductoOrigen; cantidad: number; precio: number };
 
 /** Quita tildes y espacios dobles para buscar sin importar cómo se escriba */
 const normalizar = (s: string) =>
@@ -45,14 +43,12 @@ export function FormularioEnvio({
   nombreOrigen,
   nombreDestino,
   productos,
-  seriales,
 }: {
   origen: string;
   destino: string;
   nombreOrigen: string;
   nombreDestino: string;
   productos: ProductoOrigen[];
-  seriales: Record<string, Serial[]>;
 }) {
   const [texto, setTexto] = useState("");
   const [lineas, setLineas] = useState<Linea[]>([]);
@@ -65,11 +61,9 @@ export function FormularioEnvio({
     const t = normalizar(texto);
     if (!t) return [];
     const candidatos = productos.filter((p) => !lineas.some((l) => l.producto.id === p.id));
-    // Código exacto (QR) o serial escaneado
+    // Código exacto (QR)
     const exacto = candidatos.filter((p) => normalizar(p.codigo) === t);
     if (exacto.length) return exacto;
-    const porSerial = candidatos.filter((p) => (seriales[p.id] ?? []).some((s) => normalizar(s.serial) === t));
-    if (porSerial.length) return porSerial;
     // Todas las palabras escritas deben aparecer en el nombre o el código, en cualquier orden
     const palabras = t.split(" ");
     return candidatos
@@ -78,44 +72,12 @@ export function FormularioEnvio({
         return palabras.every((w) => donde.includes(w));
       })
       .slice(0, 10);
-  }, [texto, productos, lineas, seriales]);
+  }, [texto, productos, lineas]);
 
   function agregar(p: ProductoOrigen) {
-    // Si se escaneó un serial, queda escogido de una vez
-    const escaneado = (seriales[p.id] ?? []).find((s) => normalizar(s.serial) === normalizar(texto));
-    const elegidos = p.maneja_serial && escaneado ? [escaneado.id] : [];
-    setLineas((ls) => [
-      ...ls,
-      {
-        producto: p,
-        cantidad: p.maneja_serial ? elegidos.length : 1,
-        precio: Math.round(p.costo_promedio),
-        seriales: elegidos,
-      },
-    ]);
+    setLineas((ls) => [...ls, { producto: p, cantidad: 1, precio: Math.round(p.costo_promedio) }]);
     setTexto("");
     setListo(false);
-  }
-
-  // Serial escaneado de un producto que ya está en la lista
-  const serialEnLinea = (() => {
-    const t = normalizar(texto);
-    if (!t) return null;
-    for (const l of lineas) {
-      const s = (seriales[l.producto.id] ?? []).find((x) => normalizar(x.serial) === t);
-      if (s) return { linea: l, serial: s };
-    }
-    return null;
-  })();
-
-  function marcarSerialEscaneado() {
-    if (!serialEnLinea) return;
-    const { linea, serial } = serialEnLinea;
-    if (!linea.seriales.includes(serial.id)) {
-      const nuevos = [...linea.seriales, serial.id];
-      cambiar(linea.producto.id, { seriales: nuevos, cantidad: nuevos.length });
-    }
-    setTexto("");
   }
 
   const cambiar = (id: string, datos: Partial<Linea>) =>
@@ -125,8 +87,6 @@ export function FormularioEnvio({
 
   function enviar() {
     setError(undefined);
-    if (lineas.some((l) => l.producto.maneja_serial && l.seriales.length === 0))
-      return setError("Escoja los seriales de los productos que los manejan.");
     if (lineas.some((l) => !(l.cantidad > 0) || l.cantidad > l.producto.stock))
       return setError("Revise las cantidades: deben ser mayores a 0 y no pasar el stock.");
     iniciar(async () => {
@@ -137,7 +97,6 @@ export function FormularioEnvio({
           producto_id: l.producto.id,
           cantidad: l.cantidad,
           precio_acordado: l.precio,
-          ...(l.producto.maneja_serial ? { serial_ids: l.seriales } : {}),
         })),
         nota,
       );
@@ -167,20 +126,14 @@ export function FormularioEnvio({
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
-              if (serialEnLinea) marcarSerialEscaneado();
-              else if (resultados[0]) agregar(resultados[0]);
+              if (resultados[0]) agregar(resultados[0]);
             }
           }}
           placeholder={`Buscar o escanear producto de ${nombreOrigen}...`}
           autoComplete="off"
           className={campo}
         />
-        {serialEnLinea && (
-          <p className="mt-1 text-xs text-blue-700">
-            Serial de {serialEnLinea.linea.producto.nombre}: presione Enter para marcarlo.
-          </p>
-        )}
-        {texto.trim() && resultados.length === 0 && !serialEnLinea && (
+        {texto.trim() && resultados.length === 0 && (
           <p className="mt-1 text-xs text-amber-700">
             No se encontró en {nombreOrigen}. Solo aparecen productos activos con stock (y que no sean servicios).
           </p>
@@ -240,41 +193,13 @@ export function FormularioEnvio({
                     <p className="text-xs text-slate-500">
                       {l.producto.codigo} · stock {l.producto.stock} · precio de venta {pesos(l.producto.precio_venta)}
                     </p>
-                    {l.producto.maneja_serial && (
-                      <div className="mt-1 flex flex-wrap items-center gap-1">
-                        {(seriales[l.producto.id] ?? []).map((s) => {
-                          const elegido = l.seriales.includes(s.id);
-                          return (
-                            <button
-                              key={s.id}
-                              type="button"
-                              onClick={() => {
-                                const nuevos = elegido ? l.seriales.filter((x) => x !== s.id) : [...l.seriales, s.id];
-                                cambiar(l.producto.id, { seriales: nuevos, cantidad: nuevos.length });
-                              }}
-                              className={`rounded-md px-2 py-0.5 font-mono text-xs ring-1 ${
-                                elegido ? "bg-blue-600 text-white ring-blue-600" : "bg-white text-slate-700 ring-slate-300 hover:bg-slate-50"
-                              }`}
-                            >
-                              {s.serial}
-                            </button>
-                          );
-                        })}
-                        {(seriales[l.producto.id] ?? []).length === 0 ? (
-                          <span className="text-xs text-red-600">No tiene seriales disponibles.</span>
-                        ) : (
-                          l.seriales.length === 0 && <span className="text-xs text-amber-700">Toque los seriales que envía.</span>
-                        )}
-                      </div>
-                    )}
                   </td>
                   <td className="px-3 py-2">
                     <input
                       inputMode="numeric"
-                      disabled={l.producto.maneja_serial}
                       value={l.cantidad || ""}
                       onChange={(e) => cambiar(l.producto.id, { cantidad: soloEntero(e.target.value) })}
-                      className={`${campo} text-right tabular-nums disabled:bg-slate-100 ${l.cantidad > l.producto.stock ? "border-red-400" : ""}`}
+                      className={`${campo} text-right tabular-nums ${l.cantidad > l.producto.stock ? "border-red-400" : ""}`}
                     />
                   </td>
                   <td className="px-3 py-2 text-right tabular-nums text-slate-600">

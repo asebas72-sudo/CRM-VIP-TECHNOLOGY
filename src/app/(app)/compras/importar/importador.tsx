@@ -172,7 +172,6 @@ function VistaPreviaCompra({
     lineas.map((l) => ({
       codigo: l.codigoSugerido,
       nombre: l.descripcion,
-      manejaSerial: l.seriales.length > 0,
     })),
   );
   const [confirmando, setConfirmando] = useState(false);
@@ -188,7 +187,6 @@ function VistaPreviaCompra({
     ediciones.filter((e) => e.codigo.trim() && !porCodigo.has(e.codigo.trim())).map((e) => e.codigo.trim()),
   );
   const unidades = lineas.reduce((s, l) => s + l.cantidad, 0);
-  const seriales = lineas.reduce((s, l, i) => s + (ediciones[i].manejaSerial ? l.seriales.length : 0), 0);
   const sinCodigo = ediciones.some((e) => !e.codigo.trim());
 
   function importar() {
@@ -219,7 +217,7 @@ function VistaPreviaCompra({
           detalle={`NIT ${factura.proveedor.nit}${vista.proveedorNuevo ? " · nuevo" : ""}`}
         />
         <Dato titulo="Factura" valor={factura.numero} detalle={fecha(factura.fecha)} />
-        <Dato titulo="Unidades" valor={cantidad(unidades)} detalle={`${lineas.length} líneas · ${seriales} seriales`} />
+        <Dato titulo="Unidades" valor={cantidad(unidades)} detalle={`${lineas.length} líneas`} />
         <Dato
           titulo="Total"
           valor={pesos(factura.total)}
@@ -262,7 +260,6 @@ function VistaPreviaCompra({
                     <p className="text-slate-900">{l.descripcion}</p>
                     <p className="text-xs text-slate-500">
                       Cód. proveedor {l.codigoProveedor || "—"} · IVA {l.ivaPorcentaje}%
-                      {l.seriales.length > 0 && ` · ${l.seriales.length} serial(es)`}
                     </p>
                   </td>
                   <td className="px-3 py-2 text-right tabular-nums">{cantidad(l.cantidad)}</td>
@@ -310,14 +307,6 @@ function VistaPreviaCompra({
                           className={campo}
                           aria-label="Nombre del producto nuevo"
                         />
-                        <label className="flex items-center gap-2 text-xs text-slate-600">
-                          <input
-                            type="checkbox"
-                            checked={ed.manejaSerial}
-                            onChange={(e) => editar(i, { manejaSerial: e.target.checked })}
-                          />
-                          Maneja serial (se pide al vender)
-                        </label>
                       </>
                     )}
                   </td>

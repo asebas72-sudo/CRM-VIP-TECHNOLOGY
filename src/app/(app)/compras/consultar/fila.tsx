@@ -106,7 +106,6 @@ export function FilaFactura({ f, empresa }: { f: FacturaFila; empresa: { nombre:
                       <td className="py-2 pr-3 font-mono text-xs text-slate-500">{l.codigo || "—"}</td>
                       <td className="py-2 pr-3 text-slate-800">
                         {l.descripcion}
-                        {l.seriales > 0 && <span className="ml-2 text-xs text-slate-500">({l.seriales} seriales)</span>}
                       </td>
                       <td className="py-2 pr-3 text-right tabular-nums">{l.cantidad}</td>
                       <td className="py-2 pr-3 text-right tabular-nums">{pesos(l.costoUnitario)}</td>

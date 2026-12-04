@@ -10,7 +10,6 @@ export type ProductoVenta = {
   nombre: string;
   precio_venta: number;
   stock: number;
-  maneja_serial: boolean;
   ubicacion: string | null;
   es_servicio: boolean;
 };
@@ -25,7 +24,7 @@ export async function buscarProductos(texto: string): Promise<{ exacto: boolean;
   if (!activa || !q) return { exacto: false, productos: [] };
 
   const supabase = await crearClienteServidor();
-  const columnas = "id, codigo, nombre, precio_venta, stock, maneja_serial, ubicacion, es_servicio";
+  const columnas = "id, codigo, nombre, precio_venta, stock, ubicacion, es_servicio";
 
   const { data: exacto } = await supabase
     .from("productos")
@@ -46,19 +45,6 @@ export async function buscarProductos(texto: string): Promise<{ exacto: boolean;
     .order("nombre")
     .limit(15);
   return { exacto: false, productos: (data ?? []) as ProductoVenta[] };
-}
-
-export async function serialesDisponibles(productoId: string): Promise<{ id: string; serial: string }[]> {
-  const { activa } = await exigirRol("admin", "vendedor");
-  const supabase = await crearClienteServidor();
-  const { data } = await supabase
-    .from("seriales")
-    .select("id, serial")
-    .eq("empresa_id", activa.id)
-    .eq("producto_id", productoId)
-    .eq("estado", "disponible")
-    .order("serial");
-  return data ?? [];
 }
 
 export type ClienteVenta = { id: string; documento: string | null; nombre: string; telefono: string | null };
@@ -83,7 +69,7 @@ export async function buscarClientes(texto: string): Promise<ClienteVenta[]> {
 export type TipoVenta = "contado" | "credito" | "separado";
 
 export type DatosVenta = {
-  items: { producto_id: string; cantidad: number; descuento: number; serial_ids: string[] }[];
+  items: { producto_id: string; cantidad: number; descuento: number }[];
   tipo: TipoVenta;
   forma_pago: "efectivo" | "tarjeta" | "transferencia" | "mixto";
   /** Solo crédito y separado: lo que paga hoy (puede ser 0) */

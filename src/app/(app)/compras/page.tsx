@@ -128,7 +128,7 @@ export default async function PaginaCompras() {
                     </table>
                   </div>
                   <Link href={`/compras/${c.id}`} className="mt-3 inline-block text-sm font-medium text-blue-700 hover:underline">
-                    Ver detalle completo (seriales, XML, PDF) →
+                    Ver detalle completo (XML, PDF) →
                   </Link>
                 </div>
               </details>

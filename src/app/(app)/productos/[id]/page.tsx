@@ -34,10 +34,9 @@ export default async function DetalleProducto({ params }: PageProps<"/productos/
   const puedeEditar = activa.rol === "admin" || activa.rol === "bodega";
   const supabase = await crearClienteServidor();
 
-  const [productoRes, categoriasRes, serialesRes, movimientosRes, empresaRes] = await Promise.all([
+  const [productoRes, categoriasRes, movimientosRes, empresaRes] = await Promise.all([
     supabase.from("productos").select("*, categorias (nombre)").eq("empresa_id", activa.id).eq("id", id).maybeSingle(),
     supabase.from("categorias").select("id, nombre").eq("empresa_id", activa.id).order("nombre"),
-    supabase.from("seriales").select("id, serial").eq("producto_id", id).eq("estado", "disponible").order("serial"),
     supabase
       .from("movimientos_inventario")
       .select("id, tipo, cantidad, costo_unitario, nota, fecha, compras (id, numero_factura), ventas (id, consecutivo)")
@@ -50,7 +49,6 @@ export default async function DetalleProducto({ params }: PageProps<"/productos/
   const p = productoRes.data;
   if (!p) notFound();
   const movimientos = (movimientosRes.data ?? []) as unknown as Movimiento[];
-  const seriales = serialesRes.data ?? [];
 
   return (
     <div className="space-y-6">
@@ -88,23 +86,6 @@ export default async function DetalleProducto({ params }: PageProps<"/productos/
             margenDefecto={Number(empresaRes.data?.margen_defecto ?? 30)}
           />
           <FormularioAjuste productoId={p.id} />
-        </div>
-      )}
-
-      {p.maneja_serial && (
-        <div className="rounded-2xl bg-white p-5 ring-1 ring-slate-200">
-          <h2 className="font-semibold text-slate-900">Seriales disponibles ({seriales.length})</h2>
-          {seriales.length === 0 ? (
-            <p className="mt-2 text-sm text-slate-500">No hay seriales disponibles.</p>
-          ) : (
-            <div className="mt-2 flex flex-wrap gap-2">
-              {seriales.map((s) => (
-                <span key={s.id} className="rounded-md bg-slate-100 px-2 py-1 font-mono text-xs">
-                  {s.serial}
-                </span>
-              ))}
-            </div>
-          )}
         </div>
       )}
 

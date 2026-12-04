@@ -30,7 +30,7 @@ export type VistaPrevia = {
 export type EstadoAnalisis = { error?: string; vista?: VistaPrevia };
 
 /** precioVenta: con IVA; en la pantalla es lo que se escribe, al enviarse va como número o vacío. */
-export type EdicionLinea = { codigo: string; nombre: string; manejaSerial: boolean; precioVenta?: string | number };
+export type EdicionLinea = { codigo: string; nombre: string; precioVenta?: string | number };
 
 export type ResultadoImportacion =
   | { ok: true; compraId: string; empresaId: string; empresa: string; numero: string; aviso?: string }
@@ -158,7 +158,7 @@ export async function analizarFactura(_: EstadoAnalisis, form: FormData): Promis
 /**
  * Importa la compra. Vuelve a leer el XML en el servidor (las cantidades y
  * costos nunca se toman del navegador); del formulario solo se usan las
- * decisiones del usuario: empresa, código, nombre y si maneja serial.
+ * decisiones del usuario: empresa, código, nombre y precio de venta.
  */
 export async function importarCompra(form: FormData): Promise<ResultadoImportacion> {
   let factura: FacturaDian;
@@ -189,8 +189,8 @@ export async function importarCompra(form: FormData): Promise<ResultadoImportaci
     iva_porcentaje: l.ivaPorcentaje,
     iva_valor: l.ivaValor,
     total: l.total,
-    maneja_serial: ediciones[i].manejaSerial,
-    seriales: ediciones[i].manejaSerial ? l.seriales : [],
+    maneja_serial: false,
+    seriales: [],
   }));
   if (lineas.some((l) => !l.codigo)) return { ok: false, error: "Todos los productos deben tener código." };
 

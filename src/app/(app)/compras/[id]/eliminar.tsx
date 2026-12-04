@@ -48,7 +48,7 @@ export function EliminarCompra({ compraId, numero, empresa }: { compraId: string
       >
         <p>
           Se eliminará la factura <strong>{numero}</strong> de <strong>{empresa}</strong>: se restan sus unidades del
-          inventario, se borran sus seriales y los productos que solo existían por esta factura.
+          inventario, se borran los productos que solo existían por esta factura.
         </p>
         <p>Esta acción no se puede deshacer. Luego puede volver a importar el XML en la empresa correcta.</p>
       </Dialogo>

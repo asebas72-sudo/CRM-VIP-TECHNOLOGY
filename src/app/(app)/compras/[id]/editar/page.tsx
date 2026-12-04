@@ -11,7 +11,6 @@ type Item = {
   costo_unitario: number;
   iva_porcentaje: number;
   productos: { codigo: string; nombre: string } | null;
-  seriales: { id: string }[];
 };
 
 export default async function EditarCompra({ params }: PageProps<"/compras/[id]/editar">) {
@@ -24,7 +23,7 @@ export default async function EditarCompra({ params }: PageProps<"/compras/[id]/
     supabase
       .from("compras")
       .select(
-        "id, proveedor_id, numero_factura, fecha, es_inversion, compra_items (id, descripcion, cantidad, costo_unitario, iva_porcentaje, productos (codigo, nombre), seriales (id))",
+        "id, proveedor_id, numero_factura, fecha, es_inversion, compra_items (id, descripcion, cantidad, costo_unitario, iva_porcentaje, productos (codigo, nombre))",
       )
       .eq("empresa_id", activa.id)
       .eq("id", id)
@@ -48,7 +47,6 @@ export default async function EditarCompra({ params }: PageProps<"/compras/[id]/
     cantidad: Number(i.cantidad),
     costo_unitario: Number(i.costo_unitario),
     iva_porcentaje: Number(i.iva_porcentaje),
-    tieneSeriales: i.seriales.length > 0,
   }));
 
   return (

@@ -13,7 +13,6 @@ export type LineaEditable = {
   cantidad: number;
   costo_unitario: number;
   iva_porcentaje: number;
-  tieneSeriales: boolean;
 };
 
 type Linea = LineaEditable & { quitar: boolean; cantidadOriginal: number };
@@ -140,9 +139,6 @@ export function EditorCompra({
                   <td className="px-4 py-3">
                     <p className={`font-medium ${l.quitar ? "line-through" : "text-slate-900"}`}>{l.nombre}</p>
                     <p className="font-mono text-xs text-slate-500">{l.codigo}</p>
-                    {l.tieneSeriales && (
-                      <p className="text-xs text-amber-700">Tiene seriales: solo se puede cambiar costo e IVA.</p>
-                    )}
                     {dif !== 0 && (
                       <p className={`text-xs font-medium ${dif > 0 ? "text-green-700" : "text-red-600"}`}>
                         Inventario: {dif > 0 ? "+" : "−"}
@@ -153,7 +149,7 @@ export function EditorCompra({
                   <td className="px-4 py-3">
                     <input
                       inputMode="decimal"
-                      disabled={l.quitar || l.tieneSeriales}
+                      disabled={l.quitar}
                       value={l.cantidad ? String(l.cantidad).replace(".", ",") : ""}
                       onChange={(e) => cambiar(l.id, { cantidad: soloNumero(e.target.value) })}
                       className={`${campo} text-right tabular-nums disabled:bg-slate-100`}
@@ -179,15 +175,13 @@ export function EditorCompra({
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums">{l.quitar ? "—" : pesos(total)}</td>
                   <td className="px-4 py-3 text-right">
-                    {!l.tieneSeriales && (
-                      <button
-                        type="button"
-                        onClick={() => cambiar(l.id, { quitar: !l.quitar })}
-                        className={`text-sm font-medium ${l.quitar ? "text-blue-700" : "text-red-600"} hover:underline`}
-                      >
-                        {l.quitar ? "Restaurar" : "Quitar"}
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => cambiar(l.id, { quitar: !l.quitar })}
+                      className={`text-sm font-medium ${l.quitar ? "text-blue-700" : "text-red-600"} hover:underline`}
+                    >
+                      {l.quitar ? "Restaurar" : "Quitar"}
+                    </button>
                   </td>
                 </tr>
               );

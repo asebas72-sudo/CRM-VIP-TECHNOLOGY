@@ -7,7 +7,6 @@ import { pesos } from "@/lib/formato";
 import {
   buscarProductos,
   registrarVenta,
-  serialesDisponibles,
   type DatosVenta,
   type ProductoVenta,
   type TipoVenta,
@@ -18,7 +17,6 @@ type Linea = {
   producto: ProductoVenta;
   cantidad: number;
   descuento: number;
-  seriales: { id: string; serial: string }[];
 };
 
 const FORMAS: { valor: DatosVenta["forma_pago"]; texto: string }[] = [
@@ -55,10 +53,6 @@ export function PuntoDeVenta({ cambiarFecha = false, hoy }: { cambiarFecha?: boo
   const [notas, setNotas] = useState("");
   const [fechaVenta, setFechaVenta] = useState(hoy);
 
-  const [eligiendoSerial, setEligiendoSerial] = useState<{
-    indice: number;
-    disponibles: { id: string; serial: string }[];
-  } | null>(null);
   const [error, setError] = useState<string>();
   const [ventaLista, setVentaLista] = useState<{ id: string; total: number; saldo: number } | null>(null);
   const [cobrando, iniciarCobro] = useTransition();
@@ -69,7 +63,6 @@ export function PuntoDeVenta({ cambiarFecha = false, hoy }: { cambiarFecha?: boo
   const saldo = total - abonoNum;
   const aCredito = tipo !== "contado";
   const clienteValido = clienteCompleto(cliente) && (!aCredito || cliente.tipo !== "generico");
-  const faltanSeriales = lineas.some((l) => l.producto.maneja_serial && l.seriales.length !== l.cantidad);
   const sinStock = lineas.some((l) => !l.producto.es_servicio && l.cantidad > l.producto.stock);
 
   function enfocar() {
@@ -80,7 +73,7 @@ export function PuntoDeVenta({ cambiarFecha = false, hoy }: { cambiarFecha?: boo
     setLineas((actual) => {
       const i = actual.findIndex((l) => l.producto.id === producto.id);
       if (i >= 0) return actual.map((l, j) => (j === i ? { ...l, cantidad: l.cantidad + 1 } : l));
-      return [...actual, { producto, cantidad: 1, descuento: 0, seriales: [] }];
+      return [...actual, { producto, cantidad: 1, descuento: 0 }];
     });
     setTexto("");
     setResultados([]);
@@ -117,20 +110,6 @@ export function PuntoDeVenta({ cambiarFecha = false, hoy }: { cambiarFecha?: boo
     setLineas((actual) => actual.map((l, j) => (j === i ? { ...l, ...cambio } : l)));
   }
 
-  async function abrirSeriales(i: number) {
-    const disponibles = await serialesDisponibles(lineas[i].producto.id);
-    setEligiendoSerial({ indice: i, disponibles });
-  }
-
-  function alternarSerial(s: { id: string; serial: string }) {
-    if (!eligiendoSerial) return;
-    const linea = lineas[eligiendoSerial.indice];
-    const elegido = linea.seriales.some((x) => x.id === s.id);
-    const seriales = elegido ? linea.seriales.filter((x) => x.id !== s.id) : [...linea.seriales, s];
-    // La cantidad sigue a los seriales elegidos
-    cambiarLinea(eligiendoSerial.indice, { seriales, cantidad: Math.max(seriales.length, 1) });
-  }
-
   function cobrar() {
     setError(undefined);
     const datos: DatosVenta = {
@@ -138,7 +117,6 @@ export function PuntoDeVenta({ cambiarFecha = false, hoy }: { cambiarFecha?: boo
         producto_id: l.producto.id,
         cantidad: l.cantidad,
         descuento: l.descuento,
-        serial_ids: l.seriales.map((s) => s.id),
       })),
       tipo,
       forma_pago: forma,
@@ -180,8 +158,6 @@ export function PuntoDeVenta({ cambiarFecha = false, hoy }: { cambiarFecha?: boo
     setVentaLista(null);
     enfocar();
   }
-
-  const lineaSerial = eligiendoSerial ? lineas[eligiendoSerial.indice] : null;
 
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
@@ -257,17 +233,6 @@ export function PuntoDeVenta({ cambiarFecha = false, hoy }: { cambiarFecha?: boo
                       <p className="font-mono text-xs text-slate-500">{l.producto.codigo}</p>
                       {!l.producto.es_servicio && l.cantidad > l.producto.stock && (
                         <p className="text-xs font-semibold text-red-600">Solo hay {l.producto.stock} en stock</p>
-                      )}
-                      {l.producto.maneja_serial && (
-                        <button
-                          onClick={() => abrirSeriales(i)}
-                          className={`mt-1 rounded-md px-2 py-0.5 text-xs font-medium ${
-                            l.seriales.length === l.cantidad ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-800"
-                          }`}
-                        >
-                          Seriales {l.seriales.length}/{l.cantidad}
-                          {l.seriales.length > 0 && `: ${l.seriales.map((s) => s.serial).join(", ")}`}
-                        </button>
                       )}
                     </td>
                     <td className="px-3 py-2 text-right tabular-nums">{pesos(l.producto.precio_venta)}</td>
@@ -427,7 +392,6 @@ export function PuntoDeVenta({ cambiarFecha = false, hoy }: { cambiarFecha?: boo
           disabled={
             lineas.length === 0 ||
             cobrando ||
-            faltanSeriales ||
             sinStock ||
             !clienteValido ||
             (tipo === "separado" && saldo <= 0)
@@ -442,42 +406,12 @@ export function PuntoDeVenta({ cambiarFecha = false, hoy }: { cambiarFecha?: boo
                 ? "Registrar crédito"
                 : "Registrar separado"}
         </button>
-        {faltanSeriales && <p className="text-xs text-amber-700">Seleccione los seriales de los productos marcados.</p>}
         {lineas.length > 0 && (
           <button onClick={nuevaVenta} className="w-full text-sm text-slate-500 hover:text-red-600">
             Cancelar venta
           </button>
         )}
       </div>
-
-      {/* Selección de seriales */}
-      <Dialogo
-        abierto={eligiendoSerial !== null}
-        titulo={`Seriales de ${lineaSerial?.producto.nombre ?? ""}`}
-        alCerrar={() => setEligiendoSerial(null)}
-        acciones={
-          <button className={botonPrimario} onClick={() => setEligiendoSerial(null)}>
-            Listo ({lineaSerial?.seriales.length ?? 0})
-          </button>
-        }
-      >
-        {eligiendoSerial?.disponibles.length === 0 ? (
-          <p>No hay seriales disponibles de este producto.</p>
-        ) : (
-          <div className="max-h-72 space-y-1 overflow-y-auto">
-            {eligiendoSerial?.disponibles.map((s) => (
-              <label key={s.id} className="flex items-center gap-2 rounded-md px-2 py-1 font-mono hover:bg-slate-50">
-                <input
-                  type="checkbox"
-                  checked={lineaSerial?.seriales.some((x) => x.id === s.id) ?? false}
-                  onChange={() => alternarSerial(s)}
-                />
-                {s.serial}
-              </label>
-            ))}
-          </div>
-        )}
-      </Dialogo>
 
       {/* Resultado */}
       <Dialogo

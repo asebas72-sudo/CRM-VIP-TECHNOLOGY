@@ -65,7 +65,7 @@ export async function guardarProducto(_: Resultado, form: FormData): Promise<Res
       iva_porcentaje: iva,
       stock_minimo: minimo,
       ubicacion: String(form.get("ubicacion") ?? "").trim() || null,
-      maneja_serial: form.get("maneja_serial") === "on",
+      maneja_serial: false,
       activo: form.get("activo") === "on",
       actualizado_en: new Date().toISOString(),
     })

@@ -16,7 +16,6 @@ export type DetalleFactura = {
     costoUnitario: number;
     ivaPorcentaje: number;
     total: number;
-    seriales: number;
   }[];
 };
 
@@ -44,7 +43,6 @@ export async function detalleFacturaCorreo(id: string): Promise<{ error?: string
           costoUnitario: l.costoUnitario,
           ivaPorcentaje: l.ivaPorcentaje,
           total: l.total,
-          seriales: l.seriales.length,
         })),
       },
     };

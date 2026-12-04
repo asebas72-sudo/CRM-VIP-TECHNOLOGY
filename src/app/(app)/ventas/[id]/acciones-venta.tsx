@@ -71,7 +71,7 @@ export function AccionesVenta({
           </>
         }
       >
-        <p>Los productos vuelven al inventario y los seriales quedan disponibles.</p>
+        <p>Los productos vuelven al inventario.</p>
         <input
           value={motivo}
           onChange={(e) => setMotivo(e.target.value)}

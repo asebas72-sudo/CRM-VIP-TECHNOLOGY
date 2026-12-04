@@ -21,7 +21,6 @@ export type ProductoEditable = {
   costo_promedio: number;
   stock_minimo: number;
   ubicacion: string | null;
-  maneja_serial: boolean;
   activo: boolean;
 };
 
@@ -155,10 +154,6 @@ export function FormularioProducto({
         <label className={etiqueta}>
           Stock mínimo (alerta)
           <input name="stock_minimo" defaultValue={producto.stock_minimo} inputMode="numeric" className={campo} />
-        </label>
-        <label className="flex items-center gap-2 text-sm text-slate-700 sm:pt-6">
-          <input type="checkbox" name="maneja_serial" defaultChecked={producto.maneja_serial} />
-          Maneja serial (se pide al vender)
         </label>
         <label className="flex items-center gap-2 text-sm text-slate-700 sm:pt-6">
           <input type="checkbox" name="activo" defaultChecked={producto.activo} />
