@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { sesionActual } from "@/lib/empresa";
 import { cantidad, fecha, pesos } from "@/lib/formato";
 import { crearClienteServidor } from "@/lib/supabase/server";
-import { BotonBorrarPago, BotonDevolver, FormularioEnvio, FormularioPago, type ProductoOrigen } from "./formularios";
+import { BotonBorrarPago, BotonDevolver, BotonPrecio, FormularioEnvio, FormularioPago, type ProductoOrigen } from "./formularios";
 
 type Estado = {
   item_id: string;
@@ -197,7 +197,16 @@ export default async function PaginaConsignaciones({ searchParams }: PageProps<"
                 <td className="px-4 py-2 text-right tabular-nums text-slate-500">
                   {costoDe.has(l.item_id) ? pesos(costoDe.get(l.item_id)) : "—"}
                 </td>
-                <td className="px-4 py-2 text-right tabular-nums">{pesos(l.precio_acordado)}</td>
+                <td className="px-4 py-2 text-right tabular-nums">
+                  {pesos(l.precio_acordado)}
+                  <BotonPrecio
+                    itemId={l.item_id}
+                    nombre={l.nombre}
+                    precio={Number(l.precio_acordado)}
+                    costo={costoDe.get(l.item_id)}
+                    vendidas={Number(l.vendidas)}
+                  />
+                </td>
                 <td className="px-4 py-2 text-right tabular-nums">{pesos(Number(l.vendidas) * Number(l.precio_acordado))}</td>
                 <td className="px-4 py-2 text-right">
                   <BotonDevolver

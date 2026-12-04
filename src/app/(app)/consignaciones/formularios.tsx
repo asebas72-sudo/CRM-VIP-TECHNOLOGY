@@ -1,10 +1,11 @@
 "use client";
 
 import { useActionState, useMemo, useRef, useState, useTransition } from "react";
-import { botonPrimario, botonSecundario } from "@/components/dialogo";
+import { botonPrimario, botonSecundario, Dialogo } from "@/components/dialogo";
 import { pesos } from "@/lib/formato";
 import {
   borrarPagoConsignacion,
+  cambiarPrecioConsignacion,
   devolverConsignacion,
   enviarConsignacion,
   registrarPagoConsignacion,
@@ -295,6 +296,86 @@ export function BotonDevolver({ itemId, maximo, nombre }: { itemId: string; maxi
     >
       {cambiando ? "..." : "Devolver"}
     </button>
+  );
+}
+
+/** Cambia el precio acordado de una línea ya enviada. */
+export function BotonPrecio({
+  itemId,
+  nombre,
+  precio,
+  costo,
+  vendidas,
+}: {
+  itemId: string;
+  nombre: string;
+  precio: number;
+  costo?: number;
+  vendidas: number;
+}) {
+  const [abierto, setAbierto] = useState(false);
+  const [nuevo, setNuevo] = useState(precio);
+  const [error, setError] = useState<string>();
+  const [guardando, iniciar] = useTransition();
+
+  function abrir() {
+    setNuevo(Math.round(precio));
+    setError(undefined);
+    setAbierto(true);
+  }
+
+  function guardar() {
+    setError(undefined);
+    iniciar(async () => {
+      const r = await cambiarPrecioConsignacion(itemId, nuevo);
+      if (r.error) setError(r.error);
+      else setAbierto(false);
+    });
+  }
+
+  return (
+    <>
+      <button type="button" onClick={abrir} className="block w-full text-right text-xs font-medium text-blue-700 hover:underline">
+        Cambiar
+      </button>
+      <Dialogo
+        abierto={abierto}
+        titulo="Cambiar precio acordado"
+        alCerrar={() => setAbierto(false)}
+        acciones={
+          <>
+            <button type="button" className={botonSecundario} onClick={() => setAbierto(false)}>
+              Cancelar
+            </button>
+            <button type="button" className={botonPrimario} onClick={guardar} disabled={guardando || nuevo <= 0}>
+              {guardando ? "Guardando..." : "Guardar precio"}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-2 text-left">
+          <p>
+            <strong className="text-slate-900">{nombre}</strong>
+            {costo !== undefined && <span className="block">Precio de compra: {pesos(costo)}</span>}
+          </p>
+          <input
+            autoFocus
+            inputMode="numeric"
+            aria-label="Precio acordado"
+            value={conMiles(nuevo)}
+            onChange={(e) => setNuevo(soloEntero(e.target.value))}
+            onKeyDown={(e) => e.key === "Enter" && nuevo > 0 && !guardando && guardar()}
+            className={`${campo} text-right text-lg tabular-nums`}
+          />
+          {vendidas > 0 && (
+            <p className="text-amber-700">
+              También cambia lo que se debe por {vendidas === 1 ? "la unidad ya vendida" : `las ${vendidas} unidades ya vendidas`}.
+            </p>
+          )}
+          {error && <p className="text-red-700">{error}</p>}
+        </div>
+      </Dialogo>
+    </>
   );
 }
 

@@ -55,6 +55,19 @@ export async function devolverConsignacion(itemId: string, cantidad: number): Pr
   return { ok: true };
 }
 
+export async function cambiarPrecioConsignacion(itemId: string, precio: number): Promise<Resultado> {
+  const noPermitido = await exigirSuperadmin();
+  if (noPermitido) return { error: noPermitido };
+  if (!(precio > 0)) return { error: "Escriba el precio acordado." };
+  const supabase = await crearClienteServidor();
+  const { error } = await supabase.rpc("cambiar_precio_consignacion", { p_item: itemId, p_precio: precio });
+  if (error?.code === "PGRST202")
+    return { error: "Falta ejecutar la migración 0026_cambiar_precio_consignacion.sql en Supabase." };
+  if (error) return { error: error.message };
+  refrescar();
+  return { ok: true };
+}
+
 export async function registrarPagoConsignacion(_: Resultado, form: FormData): Promise<Resultado> {
   const noPermitido = await exigirSuperadmin();
   if (noPermitido) return { error: noPermitido };
