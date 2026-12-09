@@ -2,7 +2,8 @@ import Link from "next/link";
 import { exigirRol } from "@/lib/empresa";
 import { PuntoDeVenta } from "./pos";
 
-export default async function PaginaVender() {
+export default async function PaginaVender({ searchParams }: PageProps<"/ventas">) {
+  const { nota } = await searchParams;
   const { activa, perfil } = await exigirRol("admin", "vendedor");
   const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
 
@@ -19,7 +20,11 @@ export default async function PaginaVender() {
           Historial de ventas →
         </Link>
       </div>
-      <PuntoDeVenta cambiarFecha={perfil.acceso_total} hoy={hoy} />
+      <PuntoDeVenta
+        cambiarFecha={perfil.acceso_total}
+        hoy={hoy}
+        notaInicial={typeof nota === "string" ? nota.slice(0, 300) : ""}
+      />
     </div>
   );
 }

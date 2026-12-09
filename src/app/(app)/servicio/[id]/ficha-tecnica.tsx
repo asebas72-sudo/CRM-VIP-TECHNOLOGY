@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { botonExito, botonPrimario, botonSecundario, Dialogo } from "@/components/dialogo";
@@ -77,6 +78,9 @@ export function FichaTecnica({
   const [aviso, setAviso] = useState<{ cambios: CambioOrden[]; mensaje: string; manual?: boolean } | null>(null);
   const [error, setError] = useState<string>();
   const [confirmarEntrega, setConfirmarEntrega] = useState(false);
+  // Al entregar, se sugiere ir a Ventas a cobrar la reparación (técnicos no tienen acceso a Ventas)
+  const [sugerirVenta, setSugerirVenta] = useState(false);
+  const puedeVender = rol === "admin" || rol === "vendedor";
   const [guardando, iniciar] = useTransition();
 
   const editar = (c: Partial<typeof f>) => setF((a) => ({ ...a, ...c }));
@@ -141,6 +145,7 @@ export function FichaTecnica({
         return;
       }
       setNuevas([]);
+      if (f.estado === "ENTREGADO" && orden.estado !== "ENTREGADO" && puedeVender) setSugerirVenta(true);
       router.refresh();
       setAviso({
         cambios,
@@ -156,10 +161,13 @@ export function FichaTecnica({
       if (!r.ok) setError(r.error);
       else {
         editar({ estado: "ENTREGADO" });
+        if (puedeVender) setSugerirVenta(true);
         router.refresh();
       }
     });
   }
+
+  const enlaceVenta = `/ventas?nota=${encodeURIComponent(`Reparación ${orden.codigo} · ${orden.equipo} · ${orden.cliente}`)}`;
 
   const wa = aviso ? enlaceWhatsapp(orden.celular, aviso.mensaje) : null;
   const correo = aviso && orden.correo
@@ -382,6 +390,32 @@ export function FichaTecnica({
         <p>
           Verifique que el cliente presente el código <strong className="font-mono">{orden.codigo}</strong>. La orden quedará
           archivada como entregada.
+        </p>
+      </Dialogo>
+
+      <Dialogo
+        abierto={sugerirVenta && aviso === null && !confirmarEntrega}
+        tono="exito"
+        titulo="📦 Equipo entregado"
+        alCerrar={() => setSugerirVenta(false)}
+        acciones={
+          <>
+            <button type="button" className={botonSecundario} onClick={() => setSugerirVenta(false)}>
+              Ahora no
+            </button>
+            <Link href={enlaceVenta} className={botonExito}>
+              🛒 Sí, registrar la venta
+            </Link>
+          </>
+        }
+      >
+        <p>
+          La orden <strong className="font-mono">{orden.codigo}</strong> quedó archivada como entregada.
+        </p>
+        <p className="rounded-lg bg-green-50 p-3 text-green-900">
+          ¿Desea ir a <strong>Ventas</strong> a registrar el cobro de la reparación
+          {f.costo ? <> por <strong>{pesos(Number(f.costo.replace(/\D/g, "")))}</strong></> : null}?
+          La nota de la venta quedará con el ticket y el equipo.
         </p>
       </Dialogo>
 

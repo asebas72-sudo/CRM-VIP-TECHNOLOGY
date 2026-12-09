@@ -34,7 +34,15 @@ const TIPOS: { valor: TipoVenta; texto: string; ayuda: string }[] = [
 
 const entero = (v: string) => Number(v.replace(/\D/g, "")) || 0;
 
-export function PuntoDeVenta({ cambiarFecha = false, hoy }: { cambiarFecha?: boolean; hoy: string }) {
+export function PuntoDeVenta({
+  cambiarFecha = false,
+  hoy,
+  notaInicial = "",
+}: {
+  cambiarFecha?: boolean;
+  hoy: string;
+  notaInicial?: string;
+}) {
   const router = useRouter();
   const entrada = useRef<HTMLInputElement>(null);
   const temporizador = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -50,7 +58,7 @@ export function PuntoDeVenta({ cambiarFecha = false, hoy }: { cambiarFecha?: boo
   const [abono, setAbono] = useState("");
   const [vence, setVence] = useState("");
   const [cliente, setCliente] = useState<SeleccionCliente>({ tipo: "generico" });
-  const [notas, setNotas] = useState("");
+  const [notas, setNotas] = useState(notaInicial);
   const [fechaVenta, setFechaVenta] = useState(hoy);
 
   const [error, setError] = useState<string>();
