@@ -26,7 +26,7 @@ export default async function DetalleCompra({ params }: PageProps<"/compras/[id]
   const { data: compra } = await supabase
     .from("compras")
     .select(
-      "id, numero_factura, cufe, fecha, es_inversion, subtotal, iva, total, xml_path, pdf_path, soporte_path, origen, creado_en, proveedores (nombre, nit)," +
+      "id, numero_factura, cufe, fecha, es_inversion, consignacion_pago_id, subtotal, iva, total, xml_path, pdf_path, soporte_path, origen, creado_en, proveedores (nombre, nit)," +
         " compra_items (id, descripcion, codigo_proveedor, cantidad, costo_unitario, iva_porcentaje, total," +
         " productos (codigo, nombre), seriales (serial, estado))",
     )
@@ -40,6 +40,7 @@ export default async function DetalleCompra({ params }: PageProps<"/compras/[id]
     cufe: string | null;
     fecha: string;
     es_inversion: boolean;
+    consignacion_pago_id: string | null;
     subtotal: number;
     iva: number;
     total: number;
@@ -83,9 +84,15 @@ export default async function DetalleCompra({ params }: PageProps<"/compras/[id]
             <p className="text-sm text-slate-500">
               Cargada a <strong className="text-slate-700">{activa.nombre}</strong>
             </p>
+            {c.consignacion_pago_id && (
+              <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 ring-1 ring-amber-200">
+                Creada por un pago de consignación. No sumó inventario, porque las unidades ya habían entrado con la consignación.
+                Para cambiarla, borre el pago en Consignaciones y regístrelo de nuevo.
+              </p>
+            )}
           </div>
           <div className="flex flex-wrap gap-2">
-            {perfil.acceso_total && (
+            {perfil.acceso_total && !c.consignacion_pago_id && (
               <Link
                 href={`/compras/${id}/editar`}
                 className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
@@ -93,7 +100,7 @@ export default async function DetalleCompra({ params }: PageProps<"/compras/[id]
                 Editar compra
               </Link>
             )}
-            {activa.rol === "admin" && <EliminarCompra compraId={id} numero={c.numero_factura} empresa={activa.nombre} />}
+            {activa.rol === "admin" && !c.consignacion_pago_id && <EliminarCompra compraId={id} numero={c.numero_factura} empresa={activa.nombre} />}
           </div>
         </div>
         <div className="mt-2 flex flex-wrap gap-3">

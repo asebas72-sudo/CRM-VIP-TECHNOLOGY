@@ -20,7 +20,14 @@ type Estado = {
   stock_destino: number;
 };
 
-type Pago = { id: string; fecha: string; valor: number; forma_pago: string; nota: string | null };
+type Pago = {
+  id: string;
+  fecha: string;
+  valor: number;
+  forma_pago: string;
+  nota: string | null;
+  compras: { numero_factura: string; total: number } | null;
+};
 
 const FORMA: Record<string, string> = { efectivo: "Efectivo", tarjeta: "Tarjeta", transferencia: "Transferencia" };
 
@@ -59,7 +66,7 @@ export default async function PaginaConsignaciones({ searchParams }: PageProps<"
     supabase.rpc("consignacion_estado", { p_origen: origen.id, p_destino: destino.id }),
     supabase
       .from("consignacion_pagos")
-      .select("id, fecha, valor, forma_pago, nota")
+      .select("id, fecha, valor, forma_pago, nota, compras (numero_factura, total)")
       .eq("empresa_origen", origen.id)
       .eq("empresa_destino", destino.id)
       .order("fecha", { ascending: false })
@@ -80,7 +87,7 @@ export default async function PaginaConsignaciones({ searchParams }: PageProps<"
       <div className="space-y-4">
         <h1 className="text-2xl font-bold text-slate-900">Consignaciones</h1>
         <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800 ring-1 ring-amber-200">
-          Esta opción aún no está lista en la base de datos (falta ejecutar la migración 0023_consignaciones.sql). Detalle:{" "}
+          Esta opción aún no está lista en la base de datos (falta ejecutar la migración 0023_consignaciones.sql o la 0028_compra_por_pago_consignacion.sql). Detalle:{" "}
           {(estadoRes.error ?? pagosRes.error)?.message}
         </p>
       </div>
@@ -88,7 +95,10 @@ export default async function PaginaConsignaciones({ searchParams }: PageProps<"
   }
 
   const lineas = (estadoRes.data ?? []) as Estado[];
-  const pagos = (pagosRes.data ?? []) as Pago[];
+  // La compra puede llegar como objeto o como lista de un elemento, según la versión de la API
+  const pagos = ((pagosRes.data ?? []) as unknown as (Omit<Pago, "compras"> & { compras: Pago["compras"] | Pago["compras"][] })[]).map(
+    (x): Pago => ({ ...x, compras: (Array.isArray(x.compras) ? x.compras[0] : x.compras) ?? null }),
+  );
   const productos = (productosRes.data ?? []).map(
     (x): ProductoOrigen => ({
       id: x.id,
@@ -270,10 +280,15 @@ export default async function PaginaConsignaciones({ searchParams }: PageProps<"
                     <span className="font-medium text-slate-900">{fecha(x.fecha)}</span>
                     <span className="text-slate-500"> · {FORMA[x.forma_pago] ?? x.forma_pago}</span>
                     {x.nota && <span className="block text-xs text-slate-500">{x.nota}</span>}
+                    <span className="block text-xs text-slate-500">
+                      {x.compras
+                        ? `Compra ${x.compras.numero_factura} en ${destino.nombre} por ${pesos(x.compras.total)}`
+                        : "Sin compra"}
+                    </span>
                   </span>
                   <span className="flex items-center gap-3">
                     <strong className="tabular-nums">{pesos(x.valor)}</strong>
-                    <BotonBorrarPago id={x.id} valor={Number(x.valor)} />
+                    <BotonBorrarPago id={x.id} valor={Number(x.valor)} compra={x.compras?.numero_factura} />
                   </span>
                 </li>
               ))}

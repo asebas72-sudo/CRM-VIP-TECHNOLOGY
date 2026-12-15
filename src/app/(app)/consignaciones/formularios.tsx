@@ -414,7 +414,8 @@ export function FormularioPago({
       <div>
         <h2 className="font-semibold text-slate-900">Registrar pago</h2>
         <p className="text-xs text-slate-500">
-          {nombreDestino} le paga a {nombreOrigen} lo vendido. Saldo pendiente: <strong>{pesos(saldo)}</strong>
+          {nombreDestino} le paga a {nombreOrigen} lo vendido. Saldo pendiente: <strong>{pesos(saldo)}</strong>. Al guardar
+          se crea la compra en {nombreDestino} con los productos vendidos, sin sumar inventario otra vez.
         </p>
       </div>
       <input type="hidden" name="origen" value={origen} />
@@ -456,19 +457,19 @@ export function FormularioPago({
         </button>
       </div>
       {estado.error && <p className="text-sm text-red-700">{estado.error}</p>}
-      {estado.ok && <p className="text-sm text-green-700">Pago registrado.</p>}
+      {estado.ok && <p className="text-sm text-green-700">{estado.aviso ?? "Pago registrado."}</p>}
     </form>
   );
 }
 
-export function BotonBorrarPago({ id, valor }: { id: string; valor: number }) {
+export function BotonBorrarPago({ id, valor, compra }: { id: string; valor: number; compra?: string }) {
   const [borrando, iniciar] = useTransition();
   return (
     <button
       type="button"
       disabled={borrando}
       onClick={() => {
-        if (!confirm(`¿Borrar el pago de ${pesos(valor)}? Esta acción no se puede deshacer.`)) return;
+        if (!confirm(`¿Borrar el pago de ${pesos(valor)}?${compra ? ` También se borra la compra ${compra}.` : ""} Esta acción no se puede deshacer.`)) return;
         iniciar(async () => {
           const r = await borrarPagoConsignacion(id);
           if (r.error) alert(r.error);

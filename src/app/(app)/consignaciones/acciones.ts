@@ -2,9 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { sesionActual } from "@/lib/empresa";
+import { pesos } from "@/lib/formato";
 import { crearClienteServidor } from "@/lib/supabase/server";
 
-export type Resultado = { ok?: boolean; error?: string };
+export type Resultado = { ok?: boolean; error?: string; aviso?: string };
 
 const FALTA_MIGRACION = "Falta ejecutar la migración 0023_consignaciones.sql en Supabase.";
 
@@ -17,6 +18,7 @@ function refrescar() {
   revalidatePath("/consignaciones");
   revalidatePath("/productos");
   revalidatePath("/informes");
+  revalidatePath("/compras");
 }
 
 function mensaje(error: { code?: string; message: string }): string {
@@ -75,7 +77,7 @@ export async function registrarPagoConsignacion(_: Resultado, form: FormData): P
   if (!(valor > 0)) return { error: "Escriba el valor pagado." };
 
   const supabase = await crearClienteServidor();
-  const { error } = await supabase.rpc("registrar_pago_consignacion", {
+  const { data, error } = await supabase.rpc("registrar_pago_consignacion", {
     p_origen: String(form.get("origen")),
     p_destino: String(form.get("destino")),
     p_fecha: String(form.get("fecha") ?? "") || null,
@@ -85,7 +87,12 @@ export async function registrarPagoConsignacion(_: Resultado, form: FormData): P
   });
   if (error) return { error: mensaje(error) };
   refrescar();
-  return { ok: true };
+  const r = data as { compra: string | null; total: number; a_favor: number } | null;
+  const partes = ["Pago registrado."];
+  if (r?.compra) partes.push(`Se creó la compra ${r.compra} por ${pesos(r.total)}.`);
+  else if (r) partes.push("No se creó compra: el dinero disponible no alcanza para una unidad vendida pendiente.");
+  if (r && Number(r.a_favor) > 0) partes.push(`Quedan ${pesos(r.a_favor)} a favor para la próxima compra.`);
+  return { ok: true, aviso: partes.join(" ") };
 }
 
 export async function borrarPagoConsignacion(id: string): Promise<Resultado> {
