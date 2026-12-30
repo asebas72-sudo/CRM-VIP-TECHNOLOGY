@@ -31,29 +31,32 @@ export function BotonAbonar({
   const router = useRouter();
   const [abierto, setAbierto] = useState(false);
   const [valor, setValor] = useState("");
+  const [descuento, setDescuento] = useState("");
   const [forma, setForma] = useState<DatosVenta["forma_pago"]>("efectivo");
   const [nota, setNota] = useState("");
   const [resultado, setResultado] = useState<Resultado | null>(null);
   const [guardando, iniciar] = useTransition();
 
   const numero = Number(valor.replace(/\D/g, "")) || 0;
+  const rebaja = Number(descuento.replace(/\D/g, "")) || 0;
+  const excede = numero + rebaja > saldo;
 
   function guardar() {
     iniciar(async () => {
-      const r = await registrarAbono(ventaId, numero, forma, nota);
+      const r = await registrarAbono(ventaId, numero, forma, nota, rebaja);
       setAbierto(false);
       if (r.error) {
         setResultado({ tono: "error", titulo: "No se pudo registrar el abono", texto: r.error });
       } else {
         setValor("");
+        setDescuento("");
         setNota("");
         setResultado({
           tono: "exito",
-          titulo: "Abono registrado",
+          titulo: numero > 0 ? "Abono registrado" : "Descuento registrado",
           texto:
-            r.saldo === 0
-              ? `La venta #${consecutivo} quedó totalmente pagada.`
-              : `Abono de ${pesos(numero)}. Saldo pendiente: ${pesos(r.saldo ?? 0)}.`,
+            [numero > 0 && `Abono de ${pesos(numero)}.`, rebaja > 0 && `Descuento de ${pesos(rebaja)}.`].filter(Boolean).join(" ") +
+            (r.saldo === 0 ? ` La venta #${consecutivo} quedó totalmente pagada.` : ` Saldo pendiente: ${pesos(r.saldo ?? 0)}.`),
           ventaId,
         });
       }
@@ -78,8 +81,8 @@ export function BotonAbonar({
             <button className={botonSecundario} onClick={() => setAbierto(false)} disabled={guardando}>
               Cancelar
             </button>
-            <button className={botonExito} onClick={guardar} disabled={guardando || numero <= 0 || numero > saldo}>
-              {guardando ? "Guardando..." : `Abonar ${pesos(numero)}`}
+            <button className={botonExito} onClick={guardar} disabled={guardando || numero + rebaja <= 0 || excede}>
+              {guardando ? "Guardando..." : numero > 0 || rebaja === 0 ? `Abonar ${pesos(numero)}` : `Descontar ${pesos(rebaja)}`}
             </button>
           </>
         }
@@ -96,11 +99,30 @@ export function BotonAbonar({
             autoFocus
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-right text-lg tabular-nums"
           />
-          <button className={botonSecundario} onClick={() => setValor(String(saldo))} type="button">
+          <button className={botonSecundario} onClick={() => setValor(String(Math.max(0, saldo - rebaja)))} type="button">
             Todo
           </button>
         </div>
-        {numero > saldo && <p className="text-red-600">El abono no puede superar el saldo.</p>}
+        <label className="flex items-center justify-between gap-3">
+          Descuento (opcional)
+          <input
+            value={rebaja ? rebaja.toLocaleString("es-CO") : ""}
+            onChange={(e) => setDescuento(e.target.value)}
+            inputMode="numeric"
+            placeholder="0"
+            className="w-36 rounded-lg border border-slate-300 px-3 py-1.5 text-right tabular-nums"
+          />
+        </label>
+        {excede ? (
+          <p className="text-red-600">El abono más el descuento no puede superar el saldo.</p>
+        ) : (
+          numero + rebaja > 0 && (
+            <p>
+              Quedará debiendo <strong>{pesos(saldo - numero - rebaja)}</strong>
+              {rebaja > 0 && ". El descuento rebaja el total de la venta."}
+            </p>
+          )
+        )}
         <div className="flex gap-2">
           {FORMAS.map((f) => (
             <button

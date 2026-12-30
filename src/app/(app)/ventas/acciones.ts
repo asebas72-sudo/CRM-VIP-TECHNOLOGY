@@ -159,18 +159,21 @@ export async function registrarAbono(
   valor: number,
   forma: DatosVenta["forma_pago"],
   nota: string,
+  descuento = 0,
 ): Promise<{ error?: string; saldo?: number }> {
   await exigirRol("admin", "vendedor");
   const supabase = await crearClienteServidor();
-  const { data, error } = await supabase.rpc("registrar_abono", {
-    p_venta: ventaId,
-    p_valor: valor,
-    p_forma: forma,
-    p_nota: nota,
-  });
+  const abono = { p_venta: ventaId, p_valor: valor, p_forma: forma, p_nota: nota };
+  const { data, error } =
+    descuento > 0
+      ? await supabase.rpc("abonar_con_descuento", { ...abono, p_descuento: descuento })
+      : await supabase.rpc("registrar_abono", abono);
+  if (error?.code === "PGRST202")
+    return { error: "Falta ejecutar la migración 0029_descuento_en_abono.sql en Supabase." };
   if (error) return { error: error.message };
   revalidatePath(`/ventas/${ventaId}`);
   revalidatePath("/cartera");
+  revalidatePath("/ventas/historial");
   return { saldo: Number(data) };
 }
 

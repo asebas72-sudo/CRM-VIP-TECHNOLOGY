@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { botonExito, botonPrimario, botonSecundario, Dialogo } from "@/components/dialogo";
+import { repartirDescuento } from "@/lib/descuento";
 import { pesos } from "@/lib/formato";
 import {
   buscarProductos,
@@ -55,6 +56,7 @@ export function PuntoDeVenta({
   const [lineas, setLineas] = useState<Linea[]>([]);
   const [forma, setForma] = useState<DatosVenta["forma_pago"]>("efectivo");
   const [tipo, setTipo] = useState<TipoVenta>("contado");
+  const [descuento, setDescuento] = useState(""); // a toda la venta, aparte del de cada producto
   const [abono, setAbono] = useState("");
   const [vence, setVence] = useState("");
   const [cliente, setCliente] = useState<SeleccionCliente>({ tipo: "generico" });
@@ -65,7 +67,11 @@ export function PuntoDeVenta({
   const [ventaLista, setVentaLista] = useState<{ id: string; total: number; saldo: number } | null>(null);
   const [cobrando, iniciarCobro] = useTransition();
 
-  const total = lineas.reduce((s, l) => s + l.producto.precio_venta * l.cantidad - l.descuento, 0);
+  const totalesLinea = lineas.map((l) => l.producto.precio_venta * l.cantidad - l.descuento);
+  const sinDescuento = totalesLinea.reduce((s, t) => s + t, 0);
+  const descuentoVenta = entero(descuento);
+  const descuentoExcede = descuentoVenta > 0 && descuentoVenta > sinDescuento;
+  const total = descuentoExcede ? sinDescuento : sinDescuento - descuentoVenta;
   const unidades = lineas.reduce((s, l) => s + l.cantidad, 0);
   const abonoNum = tipo === "contado" ? total : Math.min(entero(abono), total);
   const saldo = total - abonoNum;
@@ -120,11 +126,12 @@ export function PuntoDeVenta({
 
   function cobrar() {
     setError(undefined);
+    const partes = repartirDescuento(totalesLinea, descuentoVenta);
     const datos: DatosVenta = {
-      items: lineas.map((l) => ({
+      items: lineas.map((l, i) => ({
         producto_id: l.producto.id,
         cantidad: l.cantidad,
-        descuento: l.descuento,
+        descuento: l.descuento + partes[i],
       })),
       tipo,
       forma_pago: forma,
@@ -160,6 +167,7 @@ export function PuntoDeVenta({
     setNotas("");
     setForma("efectivo");
     setTipo("contado");
+    setDescuento("");
     setAbono("");
     setVence("");
     setFechaVenta(hoy);
@@ -301,8 +309,23 @@ export function PuntoDeVenta({
         <div>
           <p className="text-sm text-slate-500">{unidades} unidad(es)</p>
           <p className="text-4xl font-bold tabular-nums text-slate-900">{pesos(total)}</p>
-          <p className="text-xs text-slate-500">IVA incluido</p>
+          <p className="text-xs text-slate-500">
+            IVA incluido
+            {descuentoVenta > 0 && !descuentoExcede && ` · antes del descuento ${pesos(sinDescuento)}`}
+          </p>
         </div>
+
+        <label className="flex items-center justify-between gap-3 text-sm font-medium text-slate-700">
+          Descuento a la venta
+          <input
+            value={descuentoVenta ? descuentoVenta.toLocaleString("es-CO") : ""}
+            onChange={(e) => setDescuento(e.target.value)}
+            inputMode="numeric"
+            placeholder="0"
+            className="w-32 rounded-lg border border-slate-300 px-3 py-1.5 text-right tabular-nums"
+          />
+        </label>
+        {descuentoExcede && <p className="-mt-2 text-sm text-red-600">El descuento supera el valor de la venta.</p>}
 
         <div className="grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-1">
           {TIPOS.map((t) => (
@@ -401,6 +424,7 @@ export function PuntoDeVenta({
             lineas.length === 0 ||
             cobrando ||
             sinStock ||
+            descuentoExcede ||
             !clienteValido ||
             (tipo === "separado" && saldo <= 0)
           }
