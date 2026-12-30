@@ -90,6 +90,10 @@ export type Informe = {
     ticket: number;
     unidades: number;
     recaudo: number;
+    /** Parte del dinero recibido que corresponde a productos */
+    recaudoProductos: number;
+    /** Parte del dinero recibido que corresponde a servicios (asesorías, soporte, reparaciones) */
+    recaudoServicios: number;
     /** Compras normales (reposición); no incluye las marcadas como inversión */
     compras: number;
     numeroCompras: number;
@@ -182,7 +186,7 @@ export async function construirInforme(
       .limit(10000),
     supabase
       .from("pagos")
-      .select("empresa_id, valor, forma_pago, fecha, ventas!inner (estado)")
+      .select("empresa_id, valor, forma_pago, fecha, ventas!inner (estado, venta_items (total, productos (es_servicio)))")
       .in("empresa_id", ids)
       .eq("ventas.estado", "pagada")
       .gte("fecha", inicio(periodo.desde))
@@ -355,7 +359,21 @@ export async function construirInforme(
   const nombreVendedor = new Map((perfiles ?? []).map((p) => [p.usuario_id, p.nombre ?? p.correo]));
 
   const anterior = (anteriorRes.data ?? []) as { empresa_id: string; total: number }[];
-  const pagos = (pagosRes.data ?? []) as unknown as { empresa_id: string; valor: number; forma_pago: string; fecha: string }[];
+  type Pago = {
+    empresa_id: string;
+    valor: number;
+    forma_pago: string;
+    fecha: string;
+    ventas: { venta_items: { total: number; productos: { es_servicio: boolean } | null }[] };
+  };
+  const pagos = (pagosRes.data ?? []) as unknown as Pago[];
+  // Una venta puede llevar productos y servicios: cada pago se reparte según lo que vale cada parte
+  const parteServicios = (x: Pago) => {
+    const lineas = x.ventas.venta_items;
+    const total = lineas.reduce((s, i) => s + Number(i.total), 0);
+    const servicios = lineas.reduce((s, i) => s + (i.productos?.es_servicio ? Number(i.total) : 0), 0);
+    return total > 0 ? Math.round((Number(x.valor) * servicios) / total) : 0;
+  };
 
   // --- Cruce: entradas (pagos recibidos) contra salidas (compras) ---
   // Si la tabla de gastos aún no existe (migración 0018 sin ejecutar), el informe sigue sin ellos
@@ -406,6 +424,8 @@ export async function construirInforme(
     const comp = compras.filter((x) => incluir(x.empresa_id) && !x.es_inversion);
     const compInv = compras.filter((x) => incluir(x.empresa_id) && x.es_inversion);
     const gas = gastos.filter((x) => incluir(x.empresa_id));
+    const recaudo = suma(pagos.filter((x) => incluir(x.empresa_id)), (x) => Number(x.valor));
+    const recaudoServicios = suma(pagos.filter((x) => incluir(x.empresa_id)), parteServicios);
     const totalGastos = suma(gas.filter((x) => x.tipo !== "inversion"), (x) => Number(x.valor));
     return {
       ventas: total,
@@ -415,7 +435,9 @@ export async function construirInforme(
       numeroVentas: v.length,
       ticket: v.length ? total / v.length : 0,
       unidades: suma(v, (x) => suma(x.venta_items, (i) => Number(i.cantidad))),
-      recaudo: suma(pagos.filter((x) => incluir(x.empresa_id)), (x) => Number(x.valor)),
+      recaudo,
+      recaudoProductos: recaudo - recaudoServicios,
+      recaudoServicios,
       compras: suma(comp, (x) => Number(x.total)),
       numeroCompras: comp.length,
       comprasInversion: suma(compInv, (x) => Number(x.total)),

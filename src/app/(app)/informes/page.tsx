@@ -114,6 +114,16 @@ export default async function PaginaInformes({ searchParams }: PageProps<"/infor
         <Indicador titulo="Número de ventas" valor={cantidad(k.numeroVentas)} detalle={`Ticket promedio ${pesos(k.ticket)} · ${cantidad(k.unidades)} und.`} />
         <Indicador titulo="Dinero recibido" valor={pesos(k.recaudo)} detalle="Pagos de contado y abonos del periodo" />
         <Indicador
+          titulo="Entró por ventas"
+          valor={pesos(k.recaudoProductos)}
+          detalle={`Productos · ${porcentaje(k.recaudoProductos, k.recaudo)} del dinero recibido`}
+        />
+        <Indicador
+          titulo="Entró por asesoría o soporte"
+          valor={pesos(k.recaudoServicios)}
+          detalle={`Servicios cobrados en Vender · ${porcentaje(k.recaudoServicios, k.recaudo)} del dinero recibido`}
+        />
+        <Indicador
           titulo="Compras"
           valor={pesos(k.compras)}
           detalle={
@@ -213,6 +223,10 @@ export default async function PaginaInformes({ searchParams }: PageProps<"/infor
   );
 }
 
+function porcentaje(parte: number, total: number): string {
+  return total > 0 ? `${((parte / total) * 100).toFixed(1)}%` : "0%";
+}
+
 function Indicador({
   titulo,
   valor,
@@ -285,6 +299,8 @@ function ResumenPorEmpresa({ filas, total }: { filas: (Kpi & { empresaId: string
     { titulo: "No. ventas", valor: (k) => cantidad(k.numeroVentas) },
     { titulo: "Ticket prom.", valor: (k) => pesos(k.ticket) },
     { titulo: "Recibido", valor: (k) => pesos(k.recaudo) },
+    { titulo: "Por ventas", valor: (k) => pesos(k.recaudoProductos) },
+    { titulo: "Por soporte", valor: (k) => pesos(k.recaudoServicios) },
     {
       titulo: "Compras",
       valor: (k) => (
@@ -317,7 +333,7 @@ function ResumenPorEmpresa({ filas, total }: { filas: (Kpi & { empresaId: string
         <p className="text-xs text-slate-500">Los mismos indicadores de arriba, empresa por empresa, con el total consolidado.</p>
       </div>
       <div className="mt-3 overflow-x-auto">
-        <table className="w-full min-w-[1400px] text-right text-sm">
+        <table className="w-full min-w-[1600px] text-right text-sm">
           <thead className="border-y border-slate-200 bg-slate-50 text-slate-600">
             <tr>
               <th className="px-4 py-2 text-left font-medium">Empresa</th>
